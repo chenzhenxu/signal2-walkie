@@ -1,6 +1,9 @@
 # 信号2 · 跨时空对讲机（网页版）
 
-以韩剧《信号2》里那台跨越时空的对讲机为原型做的网页互动装置。纯静态、零依赖、单文件 `index.html`，可直接部署到 **GitHub Pages**。
+以韩剧《信号2》里那台跨越时空的对讲机为原型做的网页互动装置。纯静态、零依赖、单文件 `index.html`，已部署在 **GitHub Pages**。
+
+> 在线地址：<https://chenzhenxu.github.io/signal2-walkie/>  
+> 仓库地址：<https://github.com/chenzhenxu/signal2-walkie>
 
 > 拧动旋钮，在 1989 / 1995 / 2016 三个频率之间切换；按住 PTT，听见从过去打来的电话；每一次回话，都会改写桌上那份案卷。
 
@@ -31,10 +34,10 @@
 
 ```
 .
-├── index.html                    # 全部内容：结构 + 样式 + 脚本（单文件，无外部资源）
-├── README.md                     # 本说明
-├── .nojekyll                     # 告诉 GitHub Pages 不要用 Jekyll 处理（空文件）
-└── .github/workflows/pages.yml   # GitHub Actions 自动部署到 Pages
+├── index.html     # 全部内容：结构 + 样式 + 脚本（单文件，无外部资源）
+├── README.md      # 本说明
+├── .gitignore
+└── .nojekyll      # 告诉 GitHub Pages 不要用 Jekyll 处理（空文件）
 ```
 
 ## 本地预览
@@ -52,78 +55,36 @@ npx serve .
 
 然后访问 `http://localhost:8080`。`localhost` 属于安全上下文，可以正常申请麦克风权限。
 
-## 部署到 GitHub Pages
+## 部署方式（GitHub Pages）
 
-GitHub Pages 自带 HTTPS，所以麦克风在线上也能用。下面两种方式**任选一种**。
+GitHub Pages 自带 HTTPS，所以麦克风在线上也能用。
 
-### 前置：把项目推到 GitHub
+**当前仓库已经配好，不需要再做任何设置**：
+
+- 仓库：`chenzhenxu/signal2-walkie`（Public）
+- Pages 来源：`main` 分支 `/ (root)` 直接发布（Deploy from a branch）
+- 访问地址：<https://chenzhenxu.github.io/signal2-walkie/>
+- 每次 `git push` 到 `main` 后自动重新构建，通常 1～2 分钟生效
+
+### 从零复现（换一个仓库 / 换一个账号）
 
 ```bash
 cd 项目目录
-git init
+git init -b main
 git add .
 git commit -m "feat: signal2 cross-time walkie-talkie"
-git branch -M main
 git remote add origin https://github.com/<你的用户名>/<仓库名>.git
 git push -u origin main
 ```
 
-仓库名建议用英文，例如 `signal2-walkie`。公开仓库的 Pages 免费；私有仓库需要 GitHub Pro 等付费计划才能开 Pages，想免费就用 Public。
+然后在仓库页面操作：
 
-### 方式 A：GitHub Actions 自动部署（推荐）
-
-仓库里已经放好了 `.github/workflows/pages.yml`，每次推送到 `main` 都会自动构建并发布。
-
-1. 打开仓库页面 → **Settings** → 左侧 **Pages**。
-2. **Build and deployment** → **Source** 选择 **GitHub Actions**。
-3. 打开 **Actions** 标签页，能看到 `Deploy to GitHub Pages` 正在运行（或手动点 **Run workflow**）。
-4. 等它变绿（约 1 分钟），回到 **Settings → Pages** 顶部就能看到访问地址；也可以到 Actions 运行记录里点开 `deploy` 任务看 `page_url`。
-
-工作流内容（供核对，不需要改动）：
-
-```yaml
-name: Deploy to GitHub Pages
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
-jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: '.'
-      - uses: actions/deploy-pages@v4
-        id: deployment
-```
-
-> 如果 Pages 的 Source 之前选过 `Deploy from a branch`，改成 `GitHub Actions` 后重新推一次（或手动 Run workflow）即可。
-
-### 方式 B：main 分支根目录直接发布（最省事，不用 Actions）
-
-1. 仓库页面 → **Settings** → **Pages**。
+1. **Settings** → 左侧 **Pages**。
 2. **Build and deployment** → **Source** 选 **Deploy from a branch**。
 3. Branch 选 `main`，目录选 `/ (root)`，点 **Save**。
 4. 等 1～3 分钟，页面顶部会出现访问地址。
 
-> 选方式 B 时，建议把 `.github/workflows/pages.yml` 删掉再推送，避免 Actions 里出现无意义的失败记录。
+> 免费账号需要将仓库设为 **Public** 才能开启 Pages；私有仓库需要付费计划。
 
 ### 访问地址规则
 
@@ -132,11 +93,9 @@ jobs:
 | 普通仓库 `signal2-walkie` | `https://<你的用户名>.github.io/signal2-walkie/` |
 | 用户站点仓库 `<你的用户名>.github.io` | `https://<你的用户名>.github.io/` |
 
-本项目全部使用相对资源、单文件 `index.html`，放在 `/仓库名/` 子路径下也能正常运行，不需要改任何配置。
+本项目是单文件 `index.html` 且全部使用相对资源，放在 `/仓库名/` 子路径下也能正常运行，不需要改任何配置。
 
 ### 更新内容
-
-改完 `index.html` 后：
 
 ```bash
 git add .
@@ -144,11 +103,55 @@ git commit -m "update: 调整文案"
 git push
 ```
 
-方式 A 会在推送后自动重新部署，方式 B 通常 1～2 分钟生效。浏览器有缓存，强制刷新（`Ctrl+F5`）即可看到最新版。
+推送后 1～2 分钟自动生效。浏览器有缓存，强制刷新（`Ctrl+F5`）即可看到最新版。
+
+### 可选：改用 GitHub Actions 自动部署
+
+如果以后想用 CI 发布（例如加构建步骤、检查），可以改用 Actions：
+
+1. 在仓库新建 `.github/workflows/pages.yml`：
+
+   ```yaml
+   name: Deploy to GitHub Pages
+
+   on:
+     push:
+       branches: [main]
+     workflow_dispatch:
+
+   permissions:
+     contents: read
+     pages: write
+     id-token: write
+
+   concurrency:
+     group: pages
+     cancel-in-progress: true
+
+   jobs:
+     deploy:
+       environment:
+         name: github-pages
+         url: ${{ steps.deployment.outputs.page_url }}
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/configure-pages@v5
+         - uses: actions/upload-pages-artifact@v3
+           with:
+             path: '.'
+         - uses: actions/deploy-pages@v4
+           id: deployment
+   ```
+
+2. **Settings → Pages → Source** 改为 **GitHub Actions**。
+3. 推送一次（或到 Actions 页手动 Run workflow），等 `deploy` 任务变绿即可。
+
+两种方式二选一，不要同时启用。
 
 ### 自定义域名（可选）
 
-1. 在仓库 **Settings → Pages → Custom domain** 填入你的域名并保存。
+1. 仓库 **Settings → Pages → Custom domain** 填入你的域名并保存。
 2. 在域名服务商处添加一条 CNAME 记录指向 `<你的用户名>.github.io`。
 3. 等 DNS 生效后勾选 **Enforce HTTPS**。
 
@@ -171,7 +174,7 @@ git push
 **访问 404？**
 - 确认仓库里 `index.html` 在根目录，且文件名大小写正确。
 - 刚保存 Pages 设置需要等 1～3 分钟。
-- 地址末尾要带仓库名（用户站点仓库除外），例如 `https://xxx.github.io/signal2-walkie/`。
+- 地址末尾要带仓库名（用户站点仓库除外），例如 `https://chenzhenxu.github.io/signal2-walkie/`。
 
 **手机上行不行？**
 可以，页面已做移动端适配（390px 宽度下无横向滚动），触屏按住 PTT 即可发射，建议竖屏使用。
