@@ -1,5 +1,6 @@
 .workbuddy/
 .gh_tmp/
 _test/
+.wbapp_*.genie
 .DS_Store
 Thumbs.db

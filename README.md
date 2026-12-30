@@ -2,7 +2,8 @@
 
 以韩剧《信号2》里那台跨越时空的对讲机为原型做的网页互动装置。纯静态、零依赖、单文件 `index.html`，已部署在 **GitHub Pages**。
 
-> 在线地址：<https://chenzhenxu.github.io/signal2-walkie/>  
+> 在线地址（GitHub Pages）：<https://chenzhenxu.github.io/signal2-walkie/>  
+> 备用镜像（WorkBuddy 托管）：<https://signal2-walkie.app.workbuddy.host/?sharecode=XVET6XKQLR>  
 > 仓库地址：<https://github.com/chenzhenxu/signal2-walkie>
 
 > 拧动旋钮，在 1989 / 1995 / 2016 三个频率之间切换；按住 PTT，听见从过去打来的电话；每一次回话，都会改写桌上那份案卷。
@@ -181,7 +182,7 @@ git push
 
 ## 技术说明
 
-- 单文件、无框架、无构建、无外部请求（字体使用系统字体，图标为内联 SVG），离线也能运行。
+- 单文件、无框架、无构建；除一行异步的页面访问统计脚本外没有任何外部请求（字体使用系统字体，图标为内联 SVG），断网也能正常运行。
 - 音效全部由 Web Audio 实时合成：白噪声 + 棕噪声经带通滤波做底噪，振荡器做提示音。
 - 时间线状态只保存在内存中，刷新页面即回到起点；不收集任何数据，没有后端。
 
