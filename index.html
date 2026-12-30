@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>信号2 · 跨时空对讲机</title>
+<meta name="description" content="以《信号2》跨时空对讲机为原型的网页互动装置：1989、1995、2016 三个频率，按住 PTT，听见过去。" />
+<meta name="theme-color" content="#07090c" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101318'/%3E%3Crect x='12' y='20' width='40' height='28' rx='5' fill='none' stroke='%23ffb000' stroke-width='3'/%3E%3Cpath d='M22 33h20M22 40h12' stroke='%23ffb000' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M44 20V8' stroke='%23ffb000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#07090c; --ink:#d8dee9; --muted:#7d8797;
+    --amber:#ffb000; --amber-soft:#ffd27a; --red:#ff4438; --green:#39d98a; --cyan:#5ec8d8;
+    --line:#1e2733; --panel:#0e141c; --paper:#efe4cb; --paper-ink:#2a2318; --stamp:#b3261e;
+    --mono:"JetBrains Mono","Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    --serif:"Noto Serif SC","Songti SC","SimSun","STSong",serif;
+    --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    min-height:100vh; color:var(--ink); overflow-x:hidden; font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(1100px 560px at 20% -10%, rgba(255,176,0,.10), transparent 62%),
+      radial-gradient(900px 500px at 96% 8%, rgba(64,140,180,.10), transparent 60%),
+      radial-gradient(1000px 720px at 50% 122%, rgba(180,40,30,.08), transparent 62%),
+      var(--bg);
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:5;
+    background:radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.62) 100%);
+  }
+  .fx-grain{
+    position:fixed; inset:0; pointer-events:none; z-index:60; opacity:.06; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .fx-flash{
+    position:fixed; inset:0; pointer-events:none; z-index:70; opacity:0;
+    background:radial-gradient(circle at 50% 50%, rgba(255,176,0,.20), rgba(255,60,40,.12) 45%, transparent 76%);
+    mix-blend-mode:screen;
+  }
+  .fx-flash.on{animation:flash .7s steps(3) both}
+  @keyframes flash{0%{opacity:0}15%{opacity:1}32%{opacity:.2}52%{opacity:.85}100%{opacity:0}}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:40; display:flex; align-items:center; justify-content:space-between; gap:14px;
+    padding:12px 22px; background:rgba(7,9,12,.78); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid rgba(255,255,255,.06);
+  }
+  .brand{display:flex; align-items:baseline; gap:12px; min-width:0}
+  .brand-mark{font:800 15px/1 var(--mono); letter-spacing:.28em; color:var(--amber); text-shadow:0 0 14px rgba(255,176,0,.45); white-space:nowrap}
+  .brand-sub{font-family:var(--serif); font-size:14px; color:#b8c0cc; letter-spacing:.14em; white-space:nowrap}
+  .top-actions{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+  .tbtn{
+    appearance:none; background:rgba(255,255,255,.03); border:1px solid #232b36; color:#9aa5b4;
+    font:500 12px var(--mono); letter-spacing:.06em; padding:7px 11px; border-radius:8px; cursor:pointer;
+    transition:.18s; white-space:nowrap;
+  }
+  .tbtn:hover{color:#e8eef6; border-color:#3a4658; background:rgba(255,255,255,.06)}
+  .tbtn.on{color:var(--amber); border-color:#5a4310; background:rgba(255,176,0,.08)}
+  .tbtn.warn:hover{color:#ff8a80; border-color:#5a2320; background:rgba(255,70,60,.06)}
+
+  /* ---------- layout ---------- */
+  .layout{
+    position:relative; z-index:10; display:grid; gap:24px; align-items:start;
+    grid-template-columns:minmax(0,404px) minmax(0,1fr) 300px;
+    max-width:1300px; margin:0 auto; padding:20px 24px 48px;
+  }
+  @media (max-width:1180px){
+    .layout{grid-template-columns:minmax(0,390px) minmax(0,1fr)}
+    .dossier-col{grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:18px 26px; align-items:start}
+    .dossier-col .col-label{grid-column:1 / -1}
+    .dossier-col .col-label + .dossier{grid-column:1}
+    .tips{grid-column:2; margin-top:0 !important}
+    .disclaimer{grid-column:1 / -1}
+  }
+  @media (max-width:880px){
+    .layout{grid-template-columns:minmax(0,1fr); padding:14px 14px 40px; gap:20px}
+    .dossier-col{grid-template-columns:minmax(0,1fr)}
+    .dossier-col .col-label{grid-column:auto}
+    .tips{grid-column:auto}
+    .brand-sub{display:none}
+    .topbar{padding:10px 14px}
+  }
+
+  /* ---------- radio ---------- */
+  .radio-wrap{padding-top:118px}
+  .radio{
+    position:relative; width:min(100%,396px); margin:0 auto; padding:16px 18px 20px;
+    border-radius:24px; border:1px solid #2b3038;
+    background:
+      linear-gradient(155deg, rgba(255,255,255,.07), transparent 30%),
+      linear-gradient(160deg,#262a30 0%,#171a1e 46%,#0c0d10 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.6),
+      0 34px 60px -22px rgba(0,0,0,.85), 0 0 0 1px #000;
+  }
+  .radio::before{
+    content:""; position:absolute; inset:8px; border-radius:18px; pointer-events:none;
+    border:1px solid rgba(255,255,255,.035);
+  }
+  .antenna{
+    position:absolute; right:46px; top:-126px; width:11px; height:136px; border-radius:6px 6px 2px 2px;
+    background:linear-gradient(90deg,#08090b,#3d434c 42%,#1a1d22 70%,#0b0c0f);
+    transform:rotate(3.5deg); transform-origin:bottom center;
+    box-shadow:0 0 0 1px rgba(0,0,0,.65), 6px 0 14px -6px rgba(0,0,0,.8);
+  }
+  .antenna::before{
+    content:""; position:absolute; left:50%; top:-7px; width:17px; height:17px; margin-left:-8.5px; border-radius:50%;
+    background:radial-gradient(circle at 35% 32%, #525a66, #0e1013 72%);
+    box-shadow:0 0 0 1px #000;
+  }
+
+  .radio-top{display:flex; align-items:center; gap:12px; margin-bottom:14px}
+  .pwr-btn{
+    flex:none; width:42px; height:42px; border-radius:50%; cursor:pointer; position:relative;
+    display:grid; place-items:center; color:#9aa3b0; font:700 9px var(--mono); letter-spacing:.06em;
+    border:1px solid #343b45; background:radial-gradient(circle at 34% 28%,#3d434c,#15181c 66%);
+    box-shadow:0 5px 10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.14);
+    transition:.2s;
+  }
+  .pwr-btn:hover{color:var(--amber); border-color:#5c4410}
+  .pwr-btn:active{transform:translateY(1px)}
+  .powered .pwr-btn{color:var(--green); border-color:#1f5a3e; text-shadow:0 0 10px rgba(57,217,138,.8); box-shadow:0 5px 10px rgba(0,0,0,.6), inset 0 0 12px rgba(57,217,138,.18), inset 0 1px 0 rgba(255,255,255,.14)}
+  .plate{flex:1; min-width:0; display:flex; flex-direction:column; gap:4px}
+  .plate b{font:800 13px var(--mono); letter-spacing:.26em; color:#c3ccd8}
+  .plate span{font:500 9px var(--mono); letter-spacing:.2em; color:#66707e}
+  .leds{display:flex; gap:9px}
+  .led{display:flex; flex-direction:column; align-items:center; gap:5px; font:600 8px var(--mono); letter-spacing:.08em; color:#59626f}
+  .led i{width:9px; height:9px; border-radius:50%; background:#1a1e24; box-shadow:inset 0 1px 2px rgba(0,0,0,.9), 0 0 0 1px #2b323b; transition:.15s}
+  .led.pwr i.on{background:var(--green); box-shadow:0 0 10px rgba(57,217,138,.85)}
+  .led.tx i.on{background:var(--red); box-shadow:0 0 12px rgba(255,68,56,.95)}
+  .led.rx i.on{background:var(--amber); box-shadow:0 0 12px rgba(255,176,0,.95)}
+  .led.sig i.on{background:var(--cyan); box-shadow:0 0 8px rgba(94,200,216,.8); animation:ledBlink 1.8s steps(2) infinite}
+  @keyframes ledBlink{0%,70%{opacity:1}71%,100%{opacity:.25}}
+  .pwr-callout{
+    position:absolute; left:6px; top:64px; z-index:3; white-space:nowrap;
+    font:600 10px var(--mono); letter-spacing:.12em; color:var(--amber);
+    background:rgba(20,14,2,.85); border:1px solid #5a4310; padding:4px 8px; border-radius:6px;
+    animation:callout 1.6s ease-in-out infinite; pointer-events:none; transition:opacity .3s;
+  }
+  .pwr-callout::before{content:""; position:absolute; left:16px; top:-5px; width:8px; height:8px; background:rgba(20,14,2,.85); border-left:1px solid #5a4310; border-top:1px solid #5a4310; transform:rotate(45deg)}
+  .powered .pwr-callout{opacity:0}
+  @keyframes callout{50%{transform:translateY(-3px)}}
+
+  .screen{
+    position:relative; overflow:hidden; border-radius:10px; padding:12px 14px 11px;
+    background:linear-gradient(180deg,#1d1406 0%,#130d04 62%,#0d0903 100%);
+    border:1px solid #3d2d0d;
+    box-shadow:inset 0 0 28px rgba(255,176,0,.10), inset 0 2px 12px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.05);
+    transition:filter .3s;
+  }
+  .screen::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.24) 0 1px, transparent 1px 3px);
+    mix-blend-mode:multiply;
+  }
+  .screen > *{transition:opacity .25s}
+  body:not(.powered) .screen > *{opacity:0}
+  body:not(.powered) .screen{filter:saturate(.3) brightness(.75)}
+  .scr-top{display:flex; justify-content:space-between; align-items:center; font:700 11px var(--mono); letter-spacing:.2em; color:#c9932b}
+  .scr-freq{display:flex; align-items:baseline; gap:8px; margin:2px 0 6px; color:var(--amber); text-shadow:0 0 16px rgba(255,176,0,.55), 0 0 2px rgba(255,176,0,.8)}
+  .scr-freq span{font:700 46px/1 var(--mono); letter-spacing:.04em; animation:flicker 5s infinite}
+  .scr-freq small{font:600 11px var(--mono); letter-spacing:.18em; color:#b9842a}
+  @keyframes flicker{0%,93%,100%{opacity:1}94%{opacity:.72}95%{opacity:1}96%{opacity:.85}}
+  .scr-bottom{display:flex; align-items:flex-end; justify-content:space-between; gap:12px}
+  .vu{display:flex; align-items:flex-end; gap:3px; height:24px}
+  .vu i{display:block; width:4px; height:24px; border-radius:1px; background:linear-gradient(180deg,#ffd27a,#ff8a00 55%,#8a4a00); transform-origin:bottom center; transform:scaleY(0); transition:transform .09s linear; box-shadow:0 0 6px rgba(255,150,0,.35)}
+  .scr-status{font:700 12px var(--mono); letter-spacing:.24em; color:#ffd27a; white-space:nowrap}
+  body[data-mode="ringing"] .screen{animation:scrBlink .7s steps(2) infinite}
+  @keyframes scrBlink{50%{box-shadow:inset 0 0 34px rgba(255,176,0,.4), inset 0 2px 12px rgba(0,0,0,.85), 0 0 0 1px rgba(255,176,0,.5)}}
+
+  .radio-mid{display:flex; align-items:center; justify-content:space-between; gap:14px; margin:18px 2px 16px}
+  .grille{
+    width:158px; height:116px; border-radius:14px; flex:none;
+    background-color:#191c21;
+    background-image:radial-gradient(circle at 3px 3px, #040506 1.4px, transparent 1.9px);
+    background-size:9px 9px;
+    box-shadow:inset 0 0 0 2px #262b32, inset 0 8px 16px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.05);
+  }
+  .dial{display:flex; flex-direction:column; align-items:center; gap:10px; padding-right:4px}
+  .knob{
+    width:96px; height:96px; border-radius:50%; cursor:pointer; position:relative;
+    background:radial-gradient(circle at 34% 28%, #454b55 0%, #1b1e23 55%, #0a0b0d 100%);
+    box-shadow:0 8px 16px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.16), 0 0 0 4px #0f1114, 0 0 0 5px #2d333c;
+    transition:transform .4s cubic-bezier(.2,.9,.25,1), box-shadow .2s;
+  }
+  .knob:hover{box-shadow:0 8px 16px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.2), 0 0 0 4px #0f1114, 0 0 0 5px #5a4310}
+  .knob::before{
+    content:""; position:absolute; left:50%; top:9px; width:4px; height:24px; margin-left:-2px; border-radius:2px;
+    background:var(--amber); box-shadow:0 0 10px rgba(255,176,0,.85);
+  }
+  .knob::after{
+    content:""; position:absolute; inset:22px; border-radius:50%;
+    background:radial-gradient(circle at 38% 30%, #2e333a, #101216 75%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px rgba(0,0,0,.6);
+  }
+  .dial-scale{display:flex; gap:22px; font:700 9px var(--mono); letter-spacing:.08em; color:#6b7583}
+  body:not(.powered) .knob::before{background:#3a3f47; box-shadow:none}
+
+  .radio-bottom{display:flex; align-items:flex-end; justify-content:space-between; gap:14px}
+  .spec{display:flex; flex-direction:column; gap:4px; font:600 9px var(--mono); letter-spacing:.16em; color:#5c6672}
+  .ptt{
+    position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    width:140px; height:72px; border-radius:15px; cursor:pointer; touch-action:none;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    border:1px solid #374c61; color:#d3dce8;
+    background:linear-gradient(180deg,#2e343d,#181b20);
+    box-shadow:0 6px 0 #090a0c, 0 14px 20px -10px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.13);
+    transition:transform .06s, box-shadow .06s, background .12s, border-color .12s, color .12s;
+  }
+  .ptt .ptt-main{font:800 17px var(--mono); letter-spacing:.24em; margin-right:-.24em}
+  .ptt .ptt-sub{font-size:11px; letter-spacing:.16em; color:#8e99a9}
+  .ptt:hover{border-color:#4d6a88}
+  .ptt.live{
+    transform:translateY(4px); color:var(--amber); border-color:var(--amber);
+    background:linear-gradient(180deg,#4d3608,#2b1e04);
+    box-shadow:0 2px 0 #090a0c, 0 0 28px rgba(255,176,0,.38), inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .ptt.live .ptt-sub{color:#e1aa3c}
+
+  body[data-mode="ringing"] .radio{animation:ringShake .46s infinite}
+  body[data-mode="ringing"] .ptt{animation:pttPulse .9s ease-in-out infinite}
+  @keyframes ringShake{0%,100%{transform:translate(0,0)}25%{transform:translate(-1.5px,1px)}50%{transform:translate(1.5px,-1px)}75%{transform:translate(-1px,-1px)}}
+  @keyframes pttPulse{50%{box-shadow:0 6px 0 #090a0c, 0 0 0 9px rgba(255,176,0,.14), inset 0 0 22px rgba(255,176,0,.14)}}
+
+  .channel-tabs{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:min(100%,396px); margin:24px auto 0}
+  .chan{
+    display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; cursor:pointer;
+    padding:9px 11px 10px; border-radius:11px; border:1px solid #1e2733; background:rgba(15,20,27,.78);
+    color:#8d98a8; font-family:var(--sans); transition:.18s; appearance:none; position:relative;
+  }
+  .chan .chan-ch{font:600 10px var(--mono); letter-spacing:.12em; color:#6d7887}
+  .chan b{font:700 17px var(--mono); letter-spacing:.04em; color:#c9d2de}
+  .chan .chan-holder{font-size:11px; color:#78838f}
+  .chan:hover{border-color:#3a4658; background:rgba(20,27,36,.9)}
+  .chan.active{border-color:var(--amber); background:linear-gradient(180deg,rgba(255,176,0,.14),rgba(255,176,0,.04)); box-shadow:0 0 0 1px rgba(255,176,0,.22), 0 10px 24px -14px rgba(255,176,0,.55)}
+  .chan.active b{color:var(--amber); text-shadow:0 0 12px rgba(255,176,0,.5)}
+  .chan.active .chan-ch{color:#c9932b}
+  .chan.locked{border-style:dashed}
+  .chan.locked:not(.active){opacity:.55}
+  .chan.done::after{content:""; position:absolute; right:10px; top:12px; width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 8px rgba(57,217,138,.8)}
+  body:not(.powered) .channel-tabs{opacity:.55}
+
+  /* ---------- console ---------- */
+  .console{
+    display:flex; flex-direction:column; min-width:0;
+    background:linear-gradient(180deg, rgba(17,22,30,.92), rgba(10,14,20,.94));
+    border:1px solid var(--line); border-radius:16px; padding:14px 14px 12px;
+    box-shadow:0 24px 44px -28px rgba(0,0,0,.85);
+  }
+  .console-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:2px 4px 8px; border-bottom:1px solid rgba(255,255,255,.06)}
+  .con-title{display:flex; align-items:center; gap:8px; font:700 12px var(--mono); letter-spacing:.2em; color:#b9c3d0}
+  .con-title i{width:7px; height:7px; border-radius:50%; background:var(--amber); box-shadow:0 0 10px rgba(255,176,0,.8)}
+  .link-mon{font:500 11px var(--mono); letter-spacing:.06em; color:#6f7c8d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .hint{
+    margin:10px 2px 0; padding:8px 11px; border-radius:9px; min-height:36px;
+    font-size:12.5px; line-height:1.5; letter-spacing:.03em; color:var(--amber-soft);
+    background:linear-gradient(90deg, rgba(255,176,0,.10), rgba(255,176,0,.02));
+    border:1px solid rgba(255,176,0,.22); display:flex; align-items:center;
+  }
+  .hint::before{content:"▸"; margin-right:8px; color:var(--amber); font-family:var(--mono)}
+  body[data-mode="ringing"] .hint{animation:hintBlink .8s steps(2) infinite}
+  @keyframes hintBlink{50%{border-color:rgba(255,176,0,.7); background:linear-gradient(90deg, rgba(255,176,0,.2), rgba(255,176,0,.05))}}
+
+  .log{
+    height:min(46vh, 400px); min-height:250px; margin:12px 2px 4px; padding:4px 8px 8px 2px;
+    overflow-y:auto; scrollbar-width:thin; scrollbar-color:#2b3644 transparent; scroll-behavior:smooth;
+  }
+  .log::-webkit-scrollbar{width:6px}
+  .log::-webkit-scrollbar-thumb{background:#2b3644; border-radius:3px}
+  .log:empty::before{
+    content:"— 暂无通联记录 —"; display:block; padding:34px 0; text-align:center;
+    font:500 12px var(--mono); letter-spacing:.2em; color:#4d5866;
+  }
+  .line{display:flex; flex-direction:column; gap:5px; margin:12px 0; animation:rise .28s ease both}
+  @keyframes rise{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  .line .meta{font:600 10.5px var(--mono); letter-spacing:.12em; color:#7b8798; padding-left:2px}
+  .line .txt{max-width:94%; padding:10px 14px; border-radius:11px; font-family:var(--serif); font-size:16px; line-height:1.78; letter-spacing:.02em}
+  .line.in .txt{
+    color:#ffe4ae; background:linear-gradient(180deg,#1d1a10,#14120b); border:1px solid #3d3216;
+    box-shadow:inset 3px 0 0 var(--amber), 0 8px 18px -14px rgba(0,0,0,.8);
+  }
+  .line.in .meta{color:#c9932b}
+  .line.out{align-items:flex-end}
+  .line.out .txt{color:#cdf3f8; background:linear-gradient(180deg,#0e1e24,#0a161b); border:1px solid #1f3e48; box-shadow:inset -3px 0 0 var(--cyan)}
+  .line.out .meta{color:#5ea9b8; padding-right:2px}
+  .line.sys{align-items:center; margin:9px 0}
+  .line.sys .txt{
+    max-width:100%; padding:1px 4px; text-align:center; font-family:var(--mono); font-size:11.5px; line-height:1.7;
+    letter-spacing:.08em; color:#6f7c8d; background:none; border:none;
+  }
+  .line.sys .txt::before{content:"〔 "}
+  .line.sys .txt::after{content:" 〕"}
+  .txt.typing::after{
+    content:"▍"; display:inline-block; margin-left:2px; color:var(--amber);
+    animation:caret .8s steps(2) infinite;
+  }
+  @keyframes caret{50%{opacity:0}}
+
+  .choices{display:flex; flex-direction:column; gap:8px; padding:2px 2px 4px}
+  .choices:empty{display:none}
+  .choice{
+    display:flex; align-items:flex-start; gap:11px; width:100%; text-align:left; cursor:pointer;
+    padding:11px 13px; border-radius:11px; border:1px solid #25344a; background:#0f1620; color:#dce7f3;
+    font-family:var(--serif); font-size:15px; line-height:1.6; transition:.16s; appearance:none;
+    animation:rise .28s ease both;
+  }
+  .choice .k{
+    flex:none; margin-top:2px; font:700 11px var(--mono); color:var(--amber);
+    border:1px solid #5a4310; border-radius:6px; padding:2px 7px; background:rgba(255,176,0,.06);
+  }
+  .choice:hover:not(:disabled), .choice.hot:not(:disabled){
+    border-color:var(--amber); background:#151d28; transform:translateX(3px);
+    box-shadow:0 0 0 1px rgba(255,176,0,.2), 0 10px 22px -16px rgba(255,176,0,.6);
+  }
+  .choice.hot:not(:disabled) .k{background:var(--amber); color:#221602; border-color:var(--amber)}
+  .choice:disabled{opacity:.38; cursor:default}
+
+  .composer{display:none; gap:8px; margin-top:10px; padding:0 2px 2px}
+  .composer.show{display:flex}
+  .composer input{
+    flex:1; min-width:0; background:#0b1118; border:1px solid #243040; border-radius:10px;
+    padding:11px 13px; color:#dbe5f0; font-size:14px; outline:none; font-family:var(--sans);
+  }
+  .composer input::placeholder{color:#566273}
+  .composer input:focus{border-color:#4a5a70; box-shadow:0 0 0 3px rgba(94,200,216,.08)}
+  .composer button{
+    flex:none; padding:0 18px; border-radius:10px; border:1px solid #2a5560; cursor:pointer;
+    background:linear-gradient(180deg,#123039,#0b1e24); color:#a9e6ef; font:600 13px var(--sans); letter-spacing:.14em;
+    transition:.16s;
+  }
+  .composer button:hover{border-color:var(--cyan); color:#e3f9fc}
+
+  /* ---------- dossier ---------- */
+  .dossier-col{min-width:0}
+  .col-label{font:700 10.5px var(--mono); letter-spacing:.26em; color:#6a7686; margin:2px 2px 10px}
+  .dossier{
+    position:relative; padding:18px 18px 20px; border-radius:7px; overflow:hidden;
+    color:var(--paper-ink); font-family:var(--serif); transform:rotate(-.6deg);
+    background:
+      repeating-linear-gradient(0deg, rgba(90,70,30,.05) 0 1px, transparent 1px 5px),
+      linear-gradient(178deg,#f2e7cf 0%,#e9dbc0 55%,#dfcfae 100%);
+    box-shadow:0 18px 34px -16px rgba(0,0,0,.8), 0 2px 0 rgba(255,255,255,.25) inset, 0 0 0 1px rgba(0,0,0,.4);
+  }
+  .dossier::before{
+    content:""; position:absolute; left:0; right:0; top:0; height:5px;
+    background:repeating-linear-gradient(90deg, rgba(60,45,20,.18) 0 10px, transparent 10px 20px);
+  }
+  .d-header{display:flex; align-items:center; gap:10px; margin-bottom:12px; padding-bottom:9px; border-bottom:2px solid var(--paper-ink)}
+  .d-tag{
+    flex:none; font:700 10px var(--mono); letter-spacing:.14em; color:#f2e7cf; background:var(--paper-ink);
+    padding:3px 7px; border-radius:3px;
+  }
+  .d-header h3{margin:0; font-size:17px; letter-spacing:.14em; font-weight:800}
+  .dossier dl{display:grid; grid-template-columns:auto 1fr; gap:7px 12px; margin:0}
+  .dossier dt{font:600 10.5px var(--mono); letter-spacing:.1em; color:#77664a; padding-top:3px; white-space:nowrap}
+  .dossier dd{margin:0; font-size:13.5px; line-height:1.55; font-weight:600}
+  .d-note{margin:13px 0 0; padding-top:10px; border-top:1px dashed rgba(90,70,35,.45); font-size:12.5px; line-height:1.8; color:#4c3f29}
+  .dossier.has-stamp{padding-bottom:68px}
+  .dossier.has-stamp .stamp{bottom:12px; right:12px}
+  .stamp{
+    position:absolute; right:12px; bottom:12px; padding:3px 9px 4px; font-weight:900; font-size:21px; letter-spacing:.16em;
+    color:var(--stamp); border:3px solid var(--stamp); border-radius:6px; transform:rotate(-11deg);
+    opacity:.84; background:rgba(239,228,203,.55); mix-blend-mode:multiply; pointer-events:none;
+    animation:stampIn .34s cubic-bezier(.2,1.5,.4,1) both;
+  }
+  @keyframes stampIn{0%{transform:rotate(-11deg) scale(2.2); opacity:0}100%{transform:rotate(-11deg) scale(1); opacity:.84}}
+  .dossier.glitch{animation:dossierGlitch .72s steps(2) both}
+  @keyframes dossierGlitch{
+    0%{filter:none; transform:rotate(-.6deg) translate(0,0)}
+    12%{filter:invert(1) hue-rotate(25deg); transform:rotate(-.6deg) translate(-4px,1px) skewX(-3deg)}
+    24%{filter:brightness(1.5) contrast(1.4); transform:rotate(-.6deg) translate(4px,-1px) skewX(2deg)}
+    38%{filter:none; transform:rotate(-.6deg) translate(-2px,0)}
+    52%{filter:invert(1) hue-rotate(-20deg); transform:rotate(-.6deg) translate(3px,1px) skewX(-2deg)}
+    66%{filter:none; transform:rotate(-.6deg) translate(-1px,0)}
+    100%{filter:none; transform:rotate(-.6deg)}
+  }
+
+  .tips{
+    margin-top:22px; padding:14px 15px 12px; border-radius:12px; border:1px solid var(--line);
+    background:rgba(13,18,25,.72);
+  }
+  .tips h4{margin:0 0 9px; font:700 10.5px var(--mono); letter-spacing:.24em; color:#6a7686}
+  .tips ul{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:7px}
+  .tips li{position:relative; padding-left:13px; font-size:12.5px; line-height:1.65; color:#8e9bad}
+  .tips li::before{content:""; position:absolute; left:0; top:8px; width:5px; height:5px; border-radius:50%; background:#3c4a5c}
+  .tips b{color:#c6d1df; font-weight:600}
+  kbd{
+    display:inline-block; padding:1px 6px; margin:0 1px; border-radius:5px; border:1px solid #2f3a48;
+    background:#0b1016; color:#c9d4e2; font:600 10.5px var(--mono); letter-spacing:.06em;
+  }
+  .disclaimer{margin:16px 2px 0; font-size:11px; line-height:1.8; color:#54606f; letter-spacing:.02em}
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:26px; z-index:90; transform:translate(-50%, 16px); opacity:0; pointer-events:none;
+    max-width:min(88vw, 460px); padding:10px 16px; border-radius:10px; text-align:center;
+    background:rgba(14,19,26,.96); border:1px solid #35424f; color:#dbe4ef; font-size:13px; line-height:1.5;
+    box-shadow:0 16px 34px -12px rgba(0,0,0,.9); transition:opacity .22s, transform .22s;
+  }
+  .toast.show{opacity:1; transform:translate(-50%, 0)}
+
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important}
+  }
+</style>
+</head>
+<body data-mode="off">
+
+<div class="fx-grain" aria-hidden="true"></div>
+<div class="fx-flash" id="fxFlash" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">SIGNAL II</span>
+    <span class="brand-sub">跨时空对讲机 · 23:46 频率</span>
+  </div>
+  <div class="top-actions">
+    <button class="tbtn on" id="btnSound" type="button">音效 · 开</button>
+    <button class="tbtn on" id="btnVoice" type="button">播报 · 开</button>
+    <button class="tbtn" id="btnMic" type="button">麦克风 · 关</button>
+    <button class="tbtn warn" id="btnReset" type="button">重置时间线</button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ 对讲机 ============ -->
+  <section class="stage">
+    <div class="radio-wrap">
+      <div class="radio" id="radio">
+        <div class="antenna" aria-hidden="true"></div>
+        <div class="pwr-callout" id="pwrCallout">按这里开机</div>
+
+        <div class="radio-top">
+          <button class="pwr-btn" id="btnPower" type="button" aria-label="电源开关" title="电源开关">PWR</button>
+          <div class="plate">
+            <b>SIGNAL II</b>
+            <span>POLICE RADIO · MODEL SR-2</span>
+          </div>
+          <div class="leds">
+            <span class="led pwr"><i id="ledPwr"></i>PWR</span>
+            <span class="led tx"><i id="ledTx"></i>TX</span>
+            <span class="led rx"><i id="ledRx"></i>RX</span>
+            <span class="led sig"><i id="ledSig"></i>SIG</span>
+          </div>
+        </div>
+
+        <div class="screen" id="screen" title="点击屏幕可开机">
+          <div class="scr-top"><span id="scrCh">CH 03</span><span id="scrTag">2016</span></div>
+          <div class="scr-freq"><span id="scrFreq">16.08</span><small>MHz</small></div>
+          <div class="scr-bottom">
+            <div class="vu" id="vu" aria-hidden="true"></div>
+            <span class="scr-status" id="scrStatus">待机</span>
+          </div>
+        </div>
+
+        <div class="radio-mid">
+          <div class="grille" aria-hidden="true"></div>
+          <div class="dial">
+            <div class="knob" id="knob" role="button" tabindex="0" title="点击旋钮换台" aria-label="频道旋钮"></div>
+            <div class="dial-scale"><span>89</span><span>95</span><span>16</span></div>
+          </div>
+        </div>
+
+        <div class="radio-bottom">
+          <div class="spec">
+            <span>CH 01–03</span>
+            <span>UHF / VHF</span>
+            <span>23:46 SPECIAL</span>
+          </div>
+          <button class="ptt" id="ptt" type="button" aria-label="按住通话">
+            <span class="ptt-main">PTT</span>
+            <span class="ptt-sub">按住通话</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="channel-tabs" id="channelTabs" aria-label="频道"></div>
+    </div>
+  </section>
+
+  <!-- ============ 通联记录 ============ -->
+  <section class="console">
+    <div class="console-head">
+      <div class="con-title"><i></i>通联记录</div>
+      <div class="link-mon" id="linkMon">CH 03 · 2016 · 16.08 MHz · 朴海英</div>
+    </div>
+    <div class="hint" id="hint">按下机身左上角的 PWR 键开机</div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="choices" id="choices"></div>
+    <form class="composer" id="composer" autocomplete="off">
+      <input id="freeText" type="text" maxlength="60" placeholder="对 23:46 的频率说点什么……" />
+      <button type="submit">发射</button>
+    </form>
+  </section>
+
+  <!-- ============ 案卷 ============ -->
+  <aside class="dossier-col">
+    <div class="col-label">CASE FILE · 案卷</div>
+    <div class="dossier" id="dossier"></div>
+    <div class="tips">
+      <h4>操作说明</h4>
+      <ul>
+        <li><kbd>PWR</kbd> 开机 / 关机</li>
+        <li>点击<b>旋钮</b>或下方频道卡换台</li>
+        <li>按住 <kbd>PTT</kbd>（或空格键）接听、发射</li>
+        <li>回话时点选一句话，或按住 PTT 说出高亮的那句</li>
+        <li>打开麦克风后，你的声音会被处理成电台音色（建议戴耳机）</li>
+      </ul>
+    </div>
+    <p class="disclaimer">
+      同人向粉丝作品，仅供娱乐与学习，与官方无关。韩剧《信号2》及其中角色、设定版权归 tvN / HBO Max 等原权利方所有。
+    </p>
+  </aside>
+
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<noscript><p style="text-align:center;padding:20px;color:#ffb000">这个对讲机需要启用 JavaScript 才能工作。</p></noscript>
+
+<script>
+(function(){
+  'use strict';
+
+  /* =========================================================
+   *  常量 / 数据
+   * ========================================================= */
+  var ORDER = ['1989', '1995', '2016'];
+  var CH = {
+    '1989': { ch: '01', freq: '89.12', year: 1989, holder: '裴金柱', role: '钟路分局 · 巡警' },
+    '1995': { ch: '02', freq: '95.40', year: 1995, holder: '裴金柱', role: '钟路分局 · 巡警' },
+    '2016': { ch: '03', freq: '16.08', year: 2016, holder: '朴海英', role: '北大门派出所 · 组长' }
+  };
+  var KNOB_ANGLE = { '1989': -58, '1995': 0, '2016': 58 };
+
+  var SCRIPT = {
+    '1989': [
+      { t: 'sys', text: '信号接通 — 对方时间 1989 年 12 月 30 日 23:46' },
+      { t: 'rx', text: '……喂？……喂？这个频道，不该有人啊。' },
+      { t: 'rx', text: '这里是钟路分局巡警，裴金柱。你那边……是哪一年？' },
+      { t: 'choice', prompt: '按住通话键，回答他', options: [
+        { k: 'A', label: '别管我是谁。富贤公寓 704 室，储物柜里藏着一个人。',
+          reply: [
+            '富贤公寓？……今晚那栋楼确实出事了。三名女子被绑在一起，从楼顶掉了下去。',
+            '704……我记住了。你别走开，我这就跑上去。'
+          ] },
+        { k: 'B', label: '我是二十一年后的警察。今晚富贤公寓会死三个人，你必须去。',
+          reply: [
+            '二十一年后？……你声音抖成这样，不像在耍我。',
+            '富贤公寓我知道。今晚那儿刚抬下来三个人。你要我救谁？'
+          ] }
+      ] },
+      { t: 'rx', text: '等等——楼上有动静。有人在敲储物柜的门。' },
+      { t: 'stage', n: 1 },
+      { t: 'rx', text: '我找到她了。她还活着，手还是热的。' },
+      { t: 'rx', text: '喂？你听得到吗——' }
+    ],
+    '1995': [
+      { t: 'sys', text: '信号接通 — 对方时间 1995 年 12 月 30 日 23:46' },
+      { t: 'rx', text: '……又是你？不对，这声音……还是那个频率。' },
+      { t: 'rx', text: '现在是 1995 年。富贤公寓那件案子，我查了整整六年。' },
+      { t: 'rx', text: '704 的储物柜我一直留着。里面有部旧对讲机，还有一张照片——背面写着你的名字。' },
+      { t: 'rx', text: '朴海英。……是你吧？' },
+      { t: 'choice', prompt: '他认出了你。回答他。', options: [
+        { k: 'A', label: '是我。听我说，明晚别一个人去富贤公寓。',
+          reply: [
+            '别一个人去？……我懂了。该带的人，这次我会带够。',
+            '卷宗上写着「自杀」。三个人，三张纸，三个字就结了。这一次，我偏不让它合上。'
+          ] },
+        { k: 'B', label: '先告诉我，现在的案卷上写着什么？',
+          reply: [
+            '「自杀」。三个人，三张纸，三个字就结了。',
+            '我撕过一次，他们又补了一份。除非有人从上面把它翻过来。'
+          ] }
+      ] },
+      { t: 'stage', n: 2 },
+      { t: 'rx', text: '信号开始杂了……喂，不管你在哪一年，记住——别让那卷宗合上。' }
+    ],
+    '2016': [
+      { t: 'sys', text: '信号切入 — CH 03 · 2016 · 12 月 30 日 23:46' },
+      { t: 'sys', text: '档案室的灯闪了一下。桌上那份薄薄的卷宗，自己翻开了。' },
+      { t: 'stage', n: 3 },
+      { t: 'sys', text: '富贤公寓案 — 已重启调查。生还者：李善花。' },
+      { t: 'rx', who: '裴金柱 · 信号微弱', text: '……喂。不管你在哪一年……谢谢你听见了。' },
+      { t: 'sys', text: '通联结束 — 这台对讲机，现在归你了。' }
+    ]
+  };
+
+  var DOSSIER = [
+    {
+      tag: '未结', title: '富贤公寓案',
+      rows: [
+        ['案发', '2016.12.30 23:10'],
+        ['地点', '富贤公寓 · 7 楼天台'],
+        ['死者', '3 人 · 女性'],
+        ['状态', '以自杀结案'],
+        ['承办', '北大门派出所']
+      ],
+      note: '三名女子被绑在一起，从楼顶坠落。现场未发现第二人在场痕迹。',
+      stamp: ''
+    },
+    {
+      tag: '侦查中', title: '富贤公寓案',
+      rows: [
+        ['案发', '2016.12.30 23:10'],
+        ['死者', '2 人 · 1 人生还'],
+        ['生还者', '李善花（704 室储物柜）'],
+        ['状态', '时间线偏移 · 补充侦查'],
+        ['承办', '北大门派出所']
+      ],
+      note: '1989 年 23:52，钟路分局巡警裴金柱在 704 室储物柜中发现一名生还少女。卷宗上第三名死者的记录，正在褪色。',
+      stamp: '已改写'
+    },
+    {
+      tag: '已立案', title: '富贤公寓案',
+      rows: [
+        ['案发', '2016.12.30 23:10'],
+        ['死者', '2 人 · 1 人生还'],
+        ['嫌疑', '白成镇 · 富贤公寓管理员'],
+        ['状态', '已立案 · 重启调查'],
+        ['经办', '北大门派出所 · 朴海英']
+      ],
+      note: '1995 年，裴金柱提交补充材料：704 室储物柜内发现旧式对讲机一部。尘封六年的卷宗，被重新翻开。',
+      stamp: '已改写'
+    },
+    {
+      tag: '结案', title: '富贤公寓案',
+      rows: [
+        ['死者', '2 人'],
+        ['生还者', '李善花'],
+        ['真凶', '白成镇 · 已落网'],
+        ['状态', '已结案'],
+        ['备注', '时间线：已重写']
+      ],
+      note: '2016 年 23:46，富贤公寓案重启调查。迟到二十一年的口供，终于被写进卷宗。',
+      stamp: '已改写'
+    }
+  ];
+
+  var ECHO = {
+    '1989': ['……收到。信号很清楚。', '这频率真怪，总有人从很远的地方说话。', '我记下了。你也小心。'],
+    '1995': ['收到了。别担心，这次我会盯紧卷宗。', '……二十一年后的人，说话都这么绕吗。', '嗯。我还在这频率上。'],
+    '2016': ['〔只有电流声，没有人回答。〕']
+  };
+
+  /* =========================================================
+   *  DOM
+   * ========================================================= */
+  function $(id){ return document.getElementById(id); }
+  var logEl = $('log'), choicesEl = $('choices'), composerEl = $('composer'), freeTextEl = $('freeText');
+  var channelTabs = $('channelTabs'), dossierEl = $('dossier'), pttEl = $('ptt'), knobEl = $('knob');
+  var fxFlash = $('fxFlash'), toastEl = $('toast');
+
+  /* =========================================================
+   *  状态
+   * ========================================================= */
+  var state = {
+    power: false,
+    channel: '2016',
+    mode: 'off',            // off | idle | ringing | rx | tx | await
+    ringCh: null,
+    progress: { '1989': 'ready', '1995': 'locked', '2016': 'locked' }, // locked | ready | active | done
+    stage: 0,
+    allDone: false,
+    sound: true,
+    voice: true,
+    micOn: false,
+    txFree: false,
+    txStart: 0
+  };
+  var runToken = 0;
+  var pendingChoice = null;
+  var choiceButtons = [];
+  var hotIndex = 0;
+  var pttHeld = false;
+  var toastTimer = null;
+
+  /* =========================================================
+   *  电台音效引擎（Web Audio 实时合成，无外部音频文件）
+   * ========================================================= */
+  var Sound = {
+    ctx: null,
+    master: null,
+    buf: null,
+    noiseSrc: null,
+    noiseFilter: null,
+    noiseGain: null,
+    micStream: null,
+    micSrc: null,
+    micGain: null,
+    enabled: true,
+
+    init: function(){
+      if (this.ctx) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.enabled ? 0.85 : 0;
+      this.master.connect(this.ctx.destination);
+
+      // 2 秒循环的电台底噪：白噪声 + 一点低频嗡鸣
+      var len = Math.floor(this.ctx.sampleRate * 2);
+      var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      var d = buf.getChannelData(0);
+      var brown = 0;
+      for (var i = 0; i < len; i++){
+        var w = Math.random() * 2 - 1;
+        brown = (brown + 0.03 * w) / 1.03;
+        d[i] = w * 0.7 + brown * 2.2;
+      }
+      this.buf = buf;
+
+      var src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      this.noiseSrc = src;
+
+      var f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 2400;
+      f.Q.value = 0.45;
+      this.noiseFilter = f;
+
+      var g = this.ctx.createGain();
+      g.gain.value = 0;
+      this.noiseGain = g;
+
+      src.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      src.start();
+    },
+
+    resume: function(){
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+
+    setMaster: function(on){
+      this.enabled = on;
+      if (this.master && this.ctx) this.master.gain.setTargetAtTime(on ? 0.85 : 0, this.ctx.currentTime, 0.03);
+    },
+
+    setNoise: function(level, freq){
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime;
+      this.noiseGain.gain.setTargetAtTime(level, t, 0.08);
+      this.noiseFilter.frequency.setTargetAtTime(freq || 2400, t, 0.1);
+    },
+
+    tone: function(freq, when, dur, vol, type){
+      if (!this.ctx) return;
+      var o = this.ctx.createOscillator();
+      var g = this.ctx.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol || 0.06), when + 0.012);
+      g.gain.setValueAtTime(Math.max(0.0002, vol || 0.06), when + Math.max(0.02, dur - 0.02));
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(when);
+      o.stop(when + dur + 0.03);
+    },
+
+    burst: function(when, dur, vol){
+      if (!this.ctx) return;
+      var s = this.ctx.createBufferSource();
+      s.buffer = this.buf;
+      var f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1800;
+      f.Q.value = 0.8;
+      var g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      s.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      s.start(when);
+      s.stop(when + dur + 0.02);
+    },
+
+    click: function(){
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime;
+      this.burst(t, 0.035, 0.28);
+      this.tone(1500, t, 0.03, 0.05, 'square');
+    },
+
+    roger: function(){
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime;
+      this.tone(1100, t, 0.085, 0.06, 'sine');
+      this.tone(1500, t + 0.09, 0.1, 0.06, 'sine');
+    },
+
+    ringOnce: function(){
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime;
+      for (var i = 0; i < 3; i++){
+        this.tone(980, t + i * 0.18, 0.075, 0.055, 'square');
+        this.tone(1310, t + i * 0.18 + 0.085, 0.075, 0.055, 'square');
+      }
+    },
+
+    boot: function(){
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime;
+      var o = this.ctx.createOscillator();
+      var g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(320, t);
+      o.frequency.exponentialRampToValueAtTime(880, t + 0.22);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.06, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(t);
+      o.stop(t + 0.32);
+      this.burst(t, 0.05, 0.18);
+    },
+
+    glitch: function(){
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime;
+      this.burst(t, 0.16, 0.14);
+      this.tone(140, t, 0.2, 0.05, 'sawtooth');
+      this.tone(210, t + 0.07, 0.14, 0.04, 'square');
+    },
+
+    enableMic: function(){
+      var self = this;
+      return new Promise(function(resolve){
+        if (!self.ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ resolve(false); return; }
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+          .then(function(stream){
+            self.disableMic();
+            self.micStream = stream;
+            var src = self.ctx.createMediaStreamSource(stream);
+            self.micSrc = src;
+            var hp = self.ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 380;
+            var lp = self.ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 2900;
+            var sh = self.ctx.createWaveShaper();
+            var n = 1024, curve = new Float32Array(n);
+            for (var i = 0; i < n; i++){
+              var x = (i / (n - 1)) * 2 - 1;
+              curve[i] = Math.tanh(x * 2.2);
+            }
+            sh.curve = curve;
+            sh.oversample = '2x';
+            var g = self.ctx.createGain();
+            g.gain.value = 0;
+            self.micGain = g;
+            src.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(g); g.connect(self.master);
+            resolve(true);
+          })
+          .catch(function(){ resolve(false); });
+      });
+    },
+
+    disableMic: function(){
+      if (this.micGain && this.ctx){
+        try { this.micGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01); } catch(e){}
+      }
+      if (this.micSrc){ try { this.micSrc.disconnect(); } catch(e){} this.micSrc = null; }
+      if (this.micStream){
+        try { this.micStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+        this.micStream = null;
+      }
+      this.micGain = null;
+    },
+
+    micOpen: function(on){
+      if (!this.ctx || !this.micGain) return;
+      this.micGain.gain.setTargetAtTime(on ? 0.55 : 0, this.ctx.currentTime, 0.02);
+    }
+  };
+
+  /* =========================================================
+   *  小工具
+   * ========================================================= */
+  function sleep(ms, tok){
+    return new Promise(function(res){
+      setTimeout(function(){ res(tok === runToken); }, ms);
+    });
+  }
+
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2500);
+  }
+
+  function scrollLog(){
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function addLine(kind, text, meta){
+    var wrap = document.createElement('div');
+    wrap.className = 'line ' + kind;
+    var txtEl;
+    if (kind === 'sys'){
+      txtEl = document.createElement('div');
+      txtEl.className = 'txt';
+      txtEl.textContent = text;
+      wrap.appendChild(txtEl);
+    } else {
+      if (meta){
+        var m = document.createElement('div');
+        m.className = 'meta';
+        m.textContent = meta;
+        wrap.appendChild(m);
+      }
+      txtEl = document.createElement('div');
+      txtEl.className = 'txt';
+      txtEl.textContent = text;
+      wrap.appendChild(txtEl);
+    }
+    logEl.appendChild(wrap);
+    scrollLog();
+    return { wrap: wrap, txt: txtEl };
+  }
+
+  function speak(text){
+    if (!state.voice || !('speechSynthesis' in window)) return false;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = 1.12;
+      u.pitch = 0.5;
+      u.volume = 1;
+      var vs = window.speechSynthesis.getVoices() || [];
+      var zh = null;
+      for (var i = 0; i < vs.length; i++){ if (/^zh[-_]CN/i.test(vs[i].lang)){ zh = vs[i]; break; } }
+      if (!zh){ for (var j = 0; j < vs.length; j++){ if (/^zh/i.test(vs[j].lang)){ zh = vs[j]; break; } } }
+      if (zh) u.voice = zh;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch(e){ return false; }
+  }
+
+  function typeInto(el, text, tok){
+    return new Promise(function(res){
+      el.classList.add('typing');
+      var i = 0;
+      var timer = setInterval(function(){
+        if (tok !== runToken){
+          clearInterval(timer);
+          el.classList.remove('typing');
+          res(false);
+          return;
+        }
+        i++;
+        el.textContent = text.slice(0, i);
+        scrollLog();
+        if (i >= text.length){
+          clearInterval(timer);
+          el.classList.remove('typing');
+          res(true);
+        }
+      }, 18);
+    });
+  }
+
+  /* =========================================================
+   *  渲染
+   * ========================================================= */
+  var vuBars = [];
+  (function buildVu(){
+    var vu = $('vu');
+    for (var i = 0; i < 14; i++){
+      var b = document.createElement('i');
+      vu.appendChild(b);
+      vuBars.push(b);
+    }
+  })();
+
+  function buildTabs(){
+    ORDER.forEach(function(id){
+      var c = CH[id];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chan';
+      b.dataset.ch = id;
+      b.innerHTML = '<span class="chan-ch">CH ' + c.ch + '</span><b>' + c.year + '</b><span class="chan-holder">' + c.holder + ' · ' + c.role.split(' · ')[1] + '</span>';
+      b.addEventListener('click', function(){ tune(id); });
+      channelTabs.appendChild(b);
+    });
+  }
+
+  function renderDossier(){
+    var d = DOSSIER[state.stage];
+    var rows = d.rows.map(function(r){ return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+    dossierEl.classList.toggle('has-stamp', !!d.stamp);
+    dossierEl.innerHTML =
+      '<div class="d-header"><span class="d-tag">' + d.tag + '</span><h3>' + d.title + '</h3></div>' +
+      '<dl>' + rows + '</dl>' +
+      '<p class="d-note">' + d.note + '</p>' +
+      (d.stamp ? '<div class="stamp">' + d.stamp + '</div>' : '');
+  }
+
+  function statusText(){
+    switch (state.mode){
+      case 'off': return '';
+      case 'ringing': return '来电…';
+      case 'rx': return '接收中';
+      case 'tx': return '发射中';
+      case 'await': return '等待回话';
+      default:
+        if (state.allDone) return '自由频道';
+        if (state.channel === '2016' && state.progress['1989'] === 'ready') return '待机';
+        return '守听';
+    }
+  }
+
+  function hintText(){
+    if (!state.power) return '按下机身左上角的 PWR 键开机';
+    if (state.mode === 'ringing') return '有来电 —— 按住 PTT 接听';
+    if (state.mode === 'rx') return '通联中 —— 先听对方把话说完';
+    if (state.mode === 'tx') return '正在向这个频率发射……';
+    if (state.mode === 'await') return '点选一句话，或按住 PTT 说出高亮的那句';
+    if (state.allDone) return '通联结束 —— 这个频率现在归你了';
+    if (state.channel === '2016') return '把旋钮拨到 CH 01 · 1989，听听那个频率';
+    if (state.channel === '1989' && state.progress['1989'] === 'done') return '拨到 CH 02 · 1995，那边还有人在等';
+    if (state.channel === '1995' && state.progress['1995'] === 'done') return '把旋钮拨回 CH 03 · 2016';
+    if (state.channel === '1995' && state.progress['1995'] === 'locked') return '只有电流声 —— 先把 1989 年那通电话接完';
+    return '守听中 —— 等一个从过去打来的电话';
+  }
+
+  function render(){
+    document.body.dataset.mode = state.mode;
+    document.body.classList.toggle('powered', state.power);
+
+    var c = CH[state.channel];
+    $('scrCh').textContent = 'CH ' + c.ch;
+    $('scrTag').textContent = String(c.year);
+    $('scrFreq').textContent = c.freq;
+    $('scrStatus').textContent = statusText();
+
+    $('ledPwr').classList.toggle('on', state.power);
+    $('ledTx').classList.toggle('on', state.mode === 'tx');
+    $('ledRx').classList.toggle('on', state.mode === 'rx' || state.mode === 'ringing' || state.mode === 'await');
+    $('ledSig').classList.toggle('on', state.power);
+
+    knobEl.style.transform = 'rotate(' + KNOB_ANGLE[state.channel] + 'deg)';
+
+    var tabs = channelTabs.querySelectorAll('.chan');
+    for (var i = 0; i < tabs.length; i++){
+      var b = tabs[i], id = b.dataset.ch;
+      b.classList.toggle('active', id === state.channel);
+      b.classList.toggle('locked', state.progress[id] === 'locked');
+      b.classList.toggle('done', state.progress[id] === 'done');
+    }
+
+    pttEl.classList.toggle('live', state.mode === 'tx');
+    pttEl.querySelector('.ptt-sub').textContent =
+      state.mode === 'tx' ? '发射中…' : (state.mode === 'ringing' ? '接听来电' : '按住通话');
+
+    $('hint').textContent = hintText();
+    $('linkMon').textContent = 'CH ' + c.ch + ' · ' + c.year + ' · ' + c.freq + ' MHz · ' + c.holder;
+
+    composerEl.classList.toggle('show', state.allDone && state.power);
+
+    $('btnSound').textContent = '音效 · ' + (state.sound ? '开' : '关');
+    $('btnSound').classList.toggle('on', state.sound);
+    $('btnVoice').textContent = '播报 · ' + (state.voice ? '开' : '关');
+    $('btnVoice').classList.toggle('on', state.voice);
+    $('btnMic').textContent = '麦克风 · ' + (state.micOn ? '开' : '关');
+    $('btnMic').classList.toggle('on', state.micOn);
+
+    document.getElementById('pwrCallout').style.display = state.power ? 'none' : '';
+  }
+
+  /* VU 电平条循环动画 */
+  var vuPhase = 0;
+  setInterval(function(){
+    vuPhase += 0.35;
+    for (var i = 0; i < vuBars.length; i++){
+      var lv = 0, m = state.mode;
+      if (m === 'off') lv = 0;
+      else if (m === 'tx') lv = 0.45 + 0.55 * Math.abs(Math.sin(vuPhase * 1.3 + i * 0.5)) * (0.6 + 0.4 * Math.random());
+      else if (m === 'rx') lv = 0.35 + 0.5 * Math.abs(Math.sin(vuPhase * 0.9 + i * 0.7)) + 0.15 * Math.random();
+      else if (m === 'ringing') lv = 0.5 + 0.4 * Math.abs(Math.sin(vuPhase * 2 + i * 0.3));
+      else if (m === 'await') lv = 0.18 + 0.12 * Math.random();
+      else if (m === 'idle') lv = 0.1 + 0.16 * Math.random();
+      else lv = 0.06 + 0.1 * Math.random();
+      lv = Math.min(1, Math.max(0, lv * (0.55 + 0.45 * Math.sin((i / vuBars.length) * Math.PI))));
+      vuBars[i].style.transform = 'scaleY(' + lv.toFixed(2) + ')';
+    }
+  }, 90);
+
+  /* =========================================================
+   *  剧情引擎
+   * ========================================================= */
+  function cancelRun(){
+    runToken++;
+    if (pendingChoice){
+      var p = pendingChoice;
+      pendingChoice = null;
+      choiceButtons = [];
+      choicesEl.innerHTML = '';
+      p(null);
+    }
+    if ('speechSynthesis' in window){
+      try { window.speechSynthesis.cancel(); } catch(e){}
+    }
+  }
+
+  function setHot(i){
+    hotIndex = i;
+    choiceButtons.forEach(function(b, k){ b.classList.toggle('hot', k === i); });
+  }
+
+  function pickHot(){
+    var b = choiceButtons[hotIndex];
+    if (b && !b.disabled) b.click();
+  }
+
+  function askChoice(beat, tok){
+    choicesEl.innerHTML = '';
+    choiceButtons = [];
+    addLine('sys', beat.prompt || '选择要发射的内容');
+    beat.options.forEach(function(op, idx){
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice';
+      btn.innerHTML = '<span class="k">' + op.k + '</span><span>' + op.label + '</span>';
+      btn.addEventListener('mouseenter', function(){ setHot(idx); });
+      btn.addEventListener('focus', function(){ setHot(idx); });
+      btn.addEventListener('click', function(){
+        if (tok !== runToken || btn.disabled) return;
+        choiceButtons.forEach(function(x){ x.disabled = true; });
+        var resolver = pendingChoice;
+        pendingChoice = null;
+        if (resolver) resolver(op);
+      });
+      choiceButtons.push(btn);
+      choicesEl.appendChild(btn);
+    });
+    setHot(0);
+    return new Promise(function(res){
+      pendingChoice = function(op){
+        choicesEl.innerHTML = '';
+        choiceButtons = [];
+        res(op);
+      };
+    });
+  }
+
+  function doTx(text, tok, label){
+    if (tok !== runToken) return Promise.resolve(false);
+    state.mode = 'tx';
+    render();
+    Sound.click();
+    Sound.setNoise(0.012, 2600);
+    Sound.micOpen(true);
+    return sleep(1000, tok).then(function(ok){
+      Sound.micOpen(false);
+      Sound.roger();
+      Sound.setNoise(0.045);
+      if (!ok || tok !== runToken) return false;
+      state.mode = 'rx';
+      render();
+      addLine('out', text, label);
+      return sleep(320, tok);
+    });
+  }
+
+  function speakLine(text, label, tok){
+    var node = addLine('in', '', label);
+    Sound.setNoise(0.028, 2400);
+    var tts = speak(text);
+    return typeInto(node.txt, text, tok).then(function(typed){
+      if (!typed) return false;
+      var hold = tts ? Math.max(1100, text.length * 150) : 420;
+      return sleep(hold, tok);
+    });
+  }
+
+  function runBeats(beats, tok, defaultLabel){
+    var idx = 0;
+    function next(){
+      if (tok !== runToken) return Promise.resolve(false);
+      if (idx >= beats.length) return Promise.resolve(true);
+      var b = beats[idx++];
+
+      if (b.t === 'sys'){
+        addLine('sys', b.text);
+        return sleep(620, tok).then(function(ok){ return ok ? next() : false; });
+      }
+      if (b.t === 'stage'){
+        setStage(b.n);
+        return sleep(950, tok).then(function(ok){ return ok ? next() : false; });
+      }
+      if (b.t === 'rx'){
+        state.mode = 'rx';
+        render();
+        return speakLine(b.text, b.who || defaultLabel, tok).then(function(ok){
+          if (!ok) return false;
+          return sleep(480, tok).then(function(ok2){ return ok2 ? next() : false; });
+        });
+      }
+      if (b.t === 'choice'){
+        state.mode = 'await';
+        render();
+        return askChoice(b, tok).then(function(pick){
+          if (!pick || tok !== runToken) return false;
+          return doTx(pick.label, tok, '你 · 2016').then(function(ok){
+            if (!ok) return false;
+            var ri = 0;
+            function replyNext(){
+              if (tok !== runToken) return Promise.resolve(false);
+              if (ri >= pick.reply.length) return next();
+              var line = pick.reply[ri++];
+              state.mode = 'rx';
+              render();
+              return speakLine(line, defaultLabel, tok).then(function(ok2){
+                if (!ok2) return false;
+                return sleep(480, tok).then(function(ok3){ return ok3 ? replyNext() : false; });
+              });
+            }
+            return replyNext();
+          });
+        });
+      }
+      return next();
+    }
+    return next();
+  }
+
+  function playScene(ch, tok){
+    var label = '裴金柱 · ' + ch;
+    return runBeats(SCRIPT[ch], tok, label).then(function(done){
+      if (!done || tok !== runToken) return;
+      return finishScene(ch, tok);
+    });
+  }
+
+  function finishScene(ch, tok){
+    if (tok !== runToken) return Promise.resolve();
+    if (ch === '1989'){
+      state.progress['1989'] = 'done';
+      state.progress['1995'] = 'ready';
+      addLine('sys', '1989 年的信号中断 — 时间线正在偏移');
+      return sleep(900, tok).then(function(ok){
+        if (!ok) return;
+        addLine('sys', '提示：CH 02 · 95.40 的电流声里，多了一个人的呼吸。');
+        endScene();
+      });
+    }
+    if (ch === '1995'){
+      state.progress['1995'] = 'done';
+      state.progress['2016'] = 'ready';
+      addLine('sys', '1995 年的信号中断 — 时间线已改写');
+      return sleep(900, tok).then(function(ok){
+        if (!ok) return;
+        addLine('sys', '提示：把旋钮拨回 CH 03 · 2016。');
+        endScene();
+      });
+    }
+    if (ch === '2016'){
+      state.progress['2016'] = 'done';
+      state.allDone = true;
+      addLine('sys', '〔可以在下方输入框给这个频率留言，或按住 PTT 试音〕');
+      endScene();
+    }
+    return Promise.resolve();
+  }
+
+  function endScene(){
+    state.mode = 'idle';
+    state.ringCh = null;
+    state.txFree = false;
+    Sound.setNoise(state.allDone ? 0.035 : 0.055);
+    render();
+  }
+
+  function setStage(n){
+    if (n <= state.stage) return;
+    state.stage = n;
+    renderDossier();
+    dossierEl.classList.remove('glitch');
+    void dossierEl.offsetWidth;
+    dossierEl.classList.add('glitch');
+    fxFlash.classList.remove('on');
+    void fxFlash.offsetWidth;
+    fxFlash.classList.add('on');
+    Sound.glitch();
+    setTimeout(function(){ dossierEl.classList.remove('glitch'); fxFlash.classList.remove('on'); }, 760);
+  }
+
+  /* =========================================================
+   *  频率调度
+   * ========================================================= */
+  function trigger(ch, tok){
+    if (tok !== runToken || !state.power || state.mode !== 'idle') return;
+
+    if (ch === '2016'){
+      if (state.progress['2016'] !== 'ready') return;
+      state.progress['2016'] = 'active';
+      state.mode = 'rx';
+      render();
+      sleep(900, tok).then(function(ok){
+        if (!ok) return;
+        playScene('2016', tok);
+      });
+      return;
+    }
+
+    if (state.progress[ch] !== 'ready') return;
+
+    state.mode = 'ringing';
+    state.ringCh = ch;
+    render();
+    addLine('sys', 'CH ' + CH[ch].ch + ' · ' + ch + ' 的频率响了 —— 按住 PTT 接听');
+
+    function ringLoop(){
+      if (tok !== runToken || state.mode !== 'ringing' || state.ringCh !== ch) return;
+      Sound.ringOnce();
+      sleep(1750, tok).then(function(ok){
+        if (ok) ringLoop();
+      });
+    }
+    sleep(650, tok).then(function(ok){
+      if (ok) ringLoop();
+    });
+  }
+
+  function answer(){
+    if (!state.power || state.mode !== 'ringing' || !state.ringCh) return;
+    var ch = state.ringCh;
+    var tok = ++runToken;
+    state.progress[ch] = 'active';
+    state.ringCh = null;
+    state.mode = 'rx';
+    render();
+    Sound.click();
+    Sound.roger();
+    addLine('sys', '已接听 — 对方时间 ' + ch + ' 年 12 月 30 日 23:46');
+    playScene(ch, tok);
+  }
+
+  function tune(id){
+    if (!state.power){ toast('先按下 PWR 开机'); return; }
+    if (!CH[id]) return;
+    if (['rx', 'tx', 'await'].indexOf(state.mode) !== -1){
+      toast(state.mode === 'tx' ? '正在发射，松开通话键再换台' : '通联中，先把这通电话讲完');
+      return;
+    }
+    if (id === state.channel && state.mode !== 'ringing') return;
+
+    cancelRun();
+    state.channel = id;
+    state.mode = 'idle';
+    state.ringCh = null;
+    state.txFree = false;
+    pttHeld = false;
+    Sound.click();
+    Sound.setNoise(0.06);
+    addLine('sys', '旋钮咔哒一声 — CH ' + CH[id].ch + ' · ' + CH[id].freq + ' MHz · ' + id);
+    render();
+    var tok = ++runToken;
+    trigger(id, tok);
+  }
+
+  /* =========================================================
+   *  开关机 / 重置
+   * ========================================================= */
+  function powerOn(){
+    Sound.init();
+    Sound.resume();
+    state.power = true;
+    state.channel = '2016';
+    state.mode = 'idle';
+    state.txFree = false;
+    Sound.boot();
+    Sound.setNoise(0.055);
+    addLine('sys', 'PWR ON — CH 03 · 2016 · 16.08 MHz');
+    addLine('sys', '今夜 23:46。北大门派出所的抽屉里，那台旧对讲机忽然有了电流声。');
+    render();
+    var tok = ++runToken;
+    trigger('2016', tok);
+  }
+
+  function powerOff(){
+    cancelRun();
+    ['1989', '1995', '2016'].forEach(function(k){
+      if (state.progress[k] === 'active') state.progress[k] = 'ready';
+    });
+    state.power = false;
+    state.mode = 'off';
+    state.ringCh = null;
+    state.txFree = false;
+    pttHeld = false;
+    Sound.micOpen(false);
+    Sound.setNoise(0);
+    if ('speechSynthesis' in window){ try { window.speechSynthesis.cancel(); } catch(e){} }
+    addLine('sys', 'PWR OFF — 已关机');
+    render();
+  }
+
+  function resetTimeline(){
+    cancelRun();
+    var tok = ++runToken;
+    state.progress = { '1989': 'ready', '1995': 'locked', '2016': 'locked' };
+    state.stage = 0;
+    state.allDone = false;
+    state.channel = '2016';
+    state.ringCh = null;
+    state.txFree = false;
+    state.mode = state.power ? 'idle' : 'off';
+    pttHeld = false;
+    logEl.innerHTML = '';
+    choicesEl.innerHTML = '';
+    choiceButtons = [];
+    freeTextEl.value = '';
+    renderDossier();
+    if (state.power){
+      Sound.setNoise(0.055);
+      addLine('sys', '〔重置〕时间线回到起点 — 今夜 23:46。');
+      addLine('sys', '把旋钮拨到 CH 01 · 1989，听听那个频率。');
+    }
+    render();
+    if (state.power) trigger('2016', tok);
+    toast(state.power ? '时间线已重置' : '已重置，按 PWR 开机');
+  }
+
+  /* =========================================================
+   *  PTT / 键盘 / 自由通话
+   * ========================================================= */
+  function pttDown(e){
+    if (e){
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+    }
+    if (pttHeld) return;
+    if (!state.power){ toast('先按下 PWR 开机'); return; }
+    if (state.mode === 'ringing'){ answer(); return; }
+    if (state.mode === 'await'){ pickHot(); return; }
+    if (state.mode === 'idle'){
+      pttHeld = true;
+      state.txFree = true;
+      state.txStart = performance.now();
+      state.mode = 'tx';
+      render();
+      Sound.click();
+      Sound.setNoise(0.012, 2600);
+      Sound.micOpen(true);
+    }
+  }
+
+  function pttUp(e){
+    if (e) e.preventDefault();
+    if (!pttHeld) return;
+    pttHeld = false;
+    if (state.mode !== 'tx' || !state.txFree) return;
+    state.txFree = false;
+    var dur = Math.max(0.3, (performance.now() - state.txStart) / 1000);
+    Sound.micOpen(false);
+    Sound.roger();
+    Sound.setNoise(0.05);
+
+    if (state.allDone){
+      var tok = ++runToken;
+      addLine('out', '〔按住 PTT 发射了 ' + dur.toFixed(1) + ' 秒〕', '你 · 2016');
+      sendEcho(tok);
+    } else {
+      addLine('sys', '只有电流声。没有人回答。');
+      state.mode = 'idle';
+      render();
+    }
+  }
+
+  function sendEcho(tok){
+    state.mode = 'rx';
+    render();
+    sleep(750, tok).then(function(ok){
+      if (!ok) return;
+      var pool = ECHO[state.channel];
+      var line = pool[Math.floor(Math.random() * pool.length)];
+      if (state.channel === '2016'){
+        addLine('sys', line);
+        return sleep(600, tok).then(function(ok2){
+          if (!ok2) return;
+          state.mode = 'idle';
+          render();
+        });
+      }
+      return speakLine(line, '裴金柱 · ' + state.channel, tok).then(function(done){
+        if (!done) return;
+        return sleep(420, tok).then(function(ok2){
+          if (!ok2) return;
+          state.mode = 'idle';
+          render();
+        });
+      });
+    });
+  }
+
+  function freeSend(text){
+    if (state.mode !== 'idle'){ toast('等这通电话讲完再发射'); return; }
+    var tok = ++runToken;
+    doTx(text, tok, '你 · 2016').then(function(ok){
+      if (!ok) return;
+      sendEcho(tok);
+    });
+  }
+
+  /* =========================================================
+   *  事件绑定
+   * ========================================================= */
+  $('btnPower').addEventListener('click', function(){
+    if (state.power) powerOff(); else powerOn();
+  });
+
+  $('screen').addEventListener('click', function(){
+    if (!state.power) powerOn();
+  });
+
+  knobEl.addEventListener('click', function(){
+    if (!state.power){ toast('先按下 PWR 开机'); return; }
+    var i = ORDER.indexOf(state.channel);
+    tune(ORDER[(i + 1) % ORDER.length]);
+  });
+  knobEl.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ e.preventDefault(); knobEl.click(); }
+  });
+
+  pttEl.addEventListener('pointerdown', function(e){
+    try { pttEl.setPointerCapture(e.pointerId); } catch(err){}
+    pttDown(e);
+  });
+  pttEl.addEventListener('pointerup', pttUp);
+  pttEl.addEventListener('pointercancel', pttUp);
+  pttEl.addEventListener('lostpointercapture', function(){ pttUp(); });
+  pttEl.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  pttEl.addEventListener('click', function(e){ e.preventDefault(); });
+
+  document.addEventListener('keydown', function(e){
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (t && t.closest && t.closest('button') && t !== pttEl) return;
+    e.preventDefault();
+    if (!e.repeat) pttDown(null);
+  });
+  document.addEventListener('keyup', function(e){
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    pttUp(null);
+  });
+
+  composeBind();
+  function composeBind(){
+    composerEl.addEventListener('submit', function(e){
+      e.preventDefault();
+      var v = freeTextEl.value.trim();
+      if (!v) return;
+      if (!state.power || state.mode !== 'idle'){ toast('等这通电话讲完再发射'); return; }
+      freeTextEl.value = '';
+      freeSend(v);
+    });
+  }
+
+  $('btnSound').addEventListener('click', function(){
+    state.sound = !state.sound;
+    Sound.init();
+    Sound.setMaster(state.sound);
+    if (state.power) Sound.setNoise(state.allDone ? 0.035 : 0.055);
+    render();
+    toast(state.sound ? '音效已开启' : '音效已静音');
+  });
+
+  $('btnVoice').addEventListener('click', function(){
+    state.voice = !state.voice;
+    if (!state.voice && 'speechSynthesis' in window){
+      try { window.speechSynthesis.cancel(); } catch(e){}
+    }
+    render();
+    toast(state.voice ? '播报已开启：来电会用系统中文语音读出' : '播报已关闭：只保留字幕与电流声');
+  });
+
+  $('btnMic').addEventListener('click', function(){
+    if (state.micOn){
+      Sound.micOpen(false);
+      Sound.disableMic();
+      state.micOn = false;
+      render();
+      toast('麦克风已关闭');
+      return;
+    }
+    if (!state.power){ toast('先开机再开麦克风'); return; }
+    Sound.micOpen(false);
+    Sound.enableMic().then(function(ok){
+      state.micOn = ok;
+      render();
+      toast(ok ? '麦克风已就绪：按住 PTT 说话，声音会被处理成电台音色（建议戴耳机）' : '没有拿到麦克风权限，或当前不是安全连接，已保持文字模式');
+    });
+  });
+
+  $('btnReset').addEventListener('click', resetTimeline);
+
+  /* =========================================================
+   *  启动
+   * ========================================================= */
+  buildTabs();
+  renderDossier();
+  render();
+
+  // 语音列表在部分浏览器里是异步加载的，先预热一次
+  if ('speechSynthesis' in window){
+    try { window.speechSynthesis.getVoices(); } catch(e){}
+  }
+})();
+</script>
+</body>
+</html>

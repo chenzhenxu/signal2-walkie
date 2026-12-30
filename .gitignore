@@ -1,0 +1,5 @@
+.workbuddy/
+.gh_tmp/
+_test/
+.DS_Store
+Thumbs.db
